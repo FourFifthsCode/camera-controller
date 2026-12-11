@@ -10,6 +10,7 @@ import {
   POLL_MS,
   COMMAND_INTERVAL_MS,
   UI_BROADCAST_MS,
+  SPEED_STEP,
 } from './lib/config.js';
 import { CameraClient } from './lib/camera.js';
 import { GamepadController } from './lib/gamepad.js';
@@ -92,11 +93,16 @@ function activeCamera() {
 function switchCamera(nextId) {
   if (nextId === state.activeCameraId) return;
   const prev = activeCamera();
+  // Queue stop on the camera we're leaving, and try to dispatch immediately.
   camera.requestStop(prev.baseUrl);
+  camera.pump(prev.baseUrl);
   state.activeCameraId = nextId;
   state.lastPts = '#PTS5050';
   state.lastZoom = '#Z50';
+  // New cam starts stopped; remaining stop cmds flush via pumpAll().
   camera.requestStop(activeCamera().baseUrl);
+  camera.pump(activeCamera().baseUrl);
+  wasMoving = false;
   state.uiDirty = true;
 }
 
@@ -165,6 +171,20 @@ function pollTick() {
     switchCamera(next.id);
   }
 
+  const adj = stick.speedAdjust || { panTilt: 0, zoom: 0 };
+  if (adj.panTilt) {
+    state.panTiltSpeed = clamp(
+      state.panTiltSpeed + adj.panTilt * SPEED_STEP,
+      1,
+      49,
+    );
+    state.uiDirty = true;
+  }
+  if (adj.zoom) {
+    state.zoomSpeed = clamp(state.zoomSpeed + adj.zoom * SPEED_STEP, 1, 49);
+    state.uiDirty = true;
+  }
+
   const cam = activeCamera();
   const moving =
     stick.pan !== 50 || stick.tilt !== 50 || stick.zoom !== 50;
@@ -196,11 +216,11 @@ function pollTick() {
   }
 }
 
-/** Camera send cadence — at most one aw_ptz dispatch per interval. */
+/** Camera send cadence — flush every cam with pending cmds (incl. prev-cam stops). */
 function sendTick() {
-  const cam = activeCamera();
-  const sent = camera.pump(cam.baseUrl);
-  if (!sent) {
+  const active = activeCamera();
+  const sent = camera.pumpAll();
+  if (sent.length === 0) {
     if (camera.lastError !== state.lastError) {
       state.lastError = camera.lastError;
       state.uiDirty = true;
@@ -208,10 +228,13 @@ function sendTick() {
     return;
   }
 
-  if (sent.startsWith('#PTS') || sent.startsWith('#pts')) {
-    state.lastPts = sent;
-  } else if (sent.startsWith('#Z') || sent.startsWith('#z')) {
-    state.lastZoom = sent;
+  for (const { baseUrl, cmd } of sent) {
+    if (baseUrl !== active.baseUrl) continue;
+    if (cmd.startsWith('#PTS') || cmd.startsWith('#pts')) {
+      state.lastPts = cmd;
+    } else if (cmd.startsWith('#Z') || cmd.startsWith('#z')) {
+      state.lastZoom = cmd;
+    }
   }
   state.lastError = camera.lastError;
   state.uiDirty = true;

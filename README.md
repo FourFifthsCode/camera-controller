@@ -3,9 +3,12 @@
 Control Panasonic **AW-HE130K** PTZ cameras with a Bluetooth Xbox controller.
 
 - **Left stick** — zoom (up = tele, down = wide)
+- **LT / RT** — zoom out / zoom in (combined with left stick; stronger wins)
 - **Right stick** — pan (X) and tilt (Y)
-- **LB / RB** (or D-pad left/right) — previous / next camera
-- UI speed sliders scale how far sticks push into the camera’s 01–99 speed range
+- **LB / RB** — previous / next camera
+- **D-pad left / right** — decrease / increase pan–tilt speed
+- **D-pad up / down** — increase / decrease zoom speed
+- UI speed sliders (and D-pad) scale how far sticks/triggers push into the camera’s 01–99 speed range
 
 No video preview — use your existing preview tool alongside this app.
 
