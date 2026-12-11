@@ -1,0 +1,21 @@
+{
+  "name": "camera-controller",
+  "version": "1.0.0",
+  "description": "Xbox controller PTZ control for Panasonic AW-HE130K cameras",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "gamepad-node": "^1.5.0",
+    "ws": "^8.18.3"
+  },
+  "allowScripts": {
+    "@kmamal/sdl@0.11.13": true
+  }
+}

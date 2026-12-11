@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Camera Controller</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Camera Controller</h1>
+        <p class="tagline">AW-HE130K · Xbox PTZ</p>
+      </header>
+
+      <section class="cameras" aria-label="Camera select">
+        <h2>Camera</h2>
+        <div id="camera-buttons" class="button-row"></div>
+        <p class="hint">LB / RB or D-pad left/right also switches cameras</p>
+      </section>
+
+      <section class="speeds" aria-label="Speed controls">
+        <h2>Speeds</h2>
+        <label class="slider">
+          <span>Pan / tilt <strong id="pan-tilt-value">30</strong></span>
+          <input
+            id="pan-tilt-speed"
+            type="range"
+            min="1"
+            max="49"
+            value="30"
+          />
+        </label>
+        <label class="slider">
+          <span>Zoom <strong id="zoom-value">30</strong></span>
+          <input id="zoom-speed" type="range" min="1" max="49" value="30" />
+        </label>
+      </section>
+
+      <section class="sticks" aria-label="Stick readout">
+        <h2>Sticks</h2>
+        <div class="stick-grid">
+          <div>
+            <span class="label">Left (zoom)</span>
+            <div class="bar-track">
+              <div id="left-bar" class="bar"></div>
+            </div>
+          </div>
+          <div>
+            <span class="label">Right X (pan)</span>
+            <div class="bar-track">
+              <div id="right-x-bar" class="bar"></div>
+            </div>
+          </div>
+          <div>
+            <span class="label">Right Y (tilt)</span>
+            <div class="bar-track">
+              <div id="right-y-bar" class="bar"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="status" aria-label="Status">
+        <h2>Status</h2>
+        <dl>
+          <div>
+            <dt>Controller</dt>
+            <dd id="controller-status">—</dd>
+          </div>
+          <div>
+            <dt>Active</dt>
+            <dd id="active-camera">—</dd>
+          </div>
+          <div>
+            <dt>Last PT</dt>
+            <dd id="last-pts"><code>#PTS5050</code></dd>
+          </div>
+          <div>
+            <dt>Last Z</dt>
+            <dd id="last-zoom"><code>#Z50</code></dd>
+          </div>
+          <div>
+            <dt>Error</dt>
+            <dd id="last-error" class="error">none</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
