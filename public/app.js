@@ -1,20 +1,41 @@
 const cameraButtons = document.getElementById('camera-buttons');
+const presetButtons = document.getElementById('preset-buttons');
 const panTiltInput = document.getElementById('pan-tilt-speed');
 const zoomInput = document.getElementById('zoom-speed');
 const panTiltValue = document.getElementById('pan-tilt-value');
 const zoomValue = document.getElementById('zoom-value');
 const controllerStatus = document.getElementById('controller-status');
 const activeCameraEl = document.getElementById('active-camera');
+const afStatus = document.getElementById('af-status');
 const lastPts = document.getElementById('last-pts');
 const lastZoom = document.getElementById('last-zoom');
+const lastFocus = document.getElementById('last-focus');
 const lastError = document.getElementById('last-error');
 const leftBar = document.getElementById('left-bar');
 const rightXBar = document.getElementById('right-x-bar');
 const rightYBar = document.getElementById('right-y-bar');
+const gainSelect = document.getElementById('gain-select');
+const ndSelect = document.getElementById('nd-select');
+
+const toggleButtons = {
+  af: document.getElementById('btn-af'),
+  autoIris: document.getElementById('btn-auto-iris'),
+  tally: document.getElementById('btn-tally'),
+  colorBars: document.getElementById('btn-bars'),
+  digitalZoom: document.getElementById('btn-dzoom'),
+  focusAdjPtz: document.getElementById('btn-focus-ptz'),
+};
 
 /** @type {WebSocket|null} */
 let ws = null;
 let reconnectTimer = null;
+let presetsBuilt = 0;
+let gainBuilt = false;
+let ndBuilt = false;
+/** Ignore select change events while syncing values from the camera. */
+let syncingSelects = false;
+/** Only allow gain/ND writes after we've read camera status at least once. */
+let statusLoaded = false;
 
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -47,8 +68,29 @@ function send(msg) {
   }
 }
 
+function feature(action, extra = {}) {
+  send({ type: 'feature', action, ...extra });
+}
+
+let lastActiveId = null;
+
 function applyState(state) {
+  if (lastActiveId !== state.activeCameraId) {
+    lastActiveId = state.activeCameraId;
+    statusLoaded = false;
+    syncingSelects = true;
+    try {
+      if (gainBuilt) gainSelect.value = '';
+      if (ndBuilt) ndSelect.value = '';
+    } finally {
+      syncingSelects = false;
+    }
+  }
+
   renderCameras(state.cameras, state.activeCameraId);
+  renderPresets(state.presets || 6);
+  renderGain(state.gainOptions || [], state.status?.gain);
+  renderNd(state.ndOptions || [], state.status?.nd);
 
   panTiltInput.value = String(state.panTiltSpeed);
   zoomInput.value = String(state.zoomSpeed);
@@ -65,8 +107,20 @@ function applyState(state) {
     ? c.id || 'connected'
     : 'not connected';
 
+  const st = state.status || {};
+  afStatus.textContent =
+    st.autoFocus == null ? '—' : st.autoFocus ? 'on' : 'off';
+
+  setToggle(toggleButtons.af, st.autoFocus);
+  setToggle(toggleButtons.autoIris, st.autoIris);
+  setToggle(toggleButtons.tally, st.tally);
+  setToggle(toggleButtons.colorBars, st.colorBars);
+  setToggle(toggleButtons.digitalZoom, st.digitalZoom);
+  setToggle(toggleButtons.focusAdjPtz, st.focusAdjPtz);
+
   lastPts.innerHTML = `<code>${escapeHtml(state.lastPts || '#PTS5050')}</code>`;
   lastZoom.innerHTML = `<code>${escapeHtml(state.lastZoom || '#Z50')}</code>`;
+  lastFocus.innerHTML = `<code>${escapeHtml(state.lastFocus || '#F50')}</code>`;
 
   if (state.lastError) {
     lastError.textContent = state.lastError;
@@ -81,6 +135,11 @@ function applyState(state) {
   setBar(rightYBar, -(c.rightY || 0));
 }
 
+function setToggle(btn, on) {
+  if (!btn) return;
+  btn.classList.toggle('active', Boolean(on));
+}
+
 function renderCameras(cameras, activeId) {
   cameraButtons.replaceChildren();
   for (const cam of cameras) {
@@ -92,6 +151,79 @@ function renderCameras(cameras, activeId) {
       send({ type: 'selectCamera', id: cam.id });
     });
     cameraButtons.appendChild(btn);
+  }
+}
+
+function renderPresets(count) {
+  if (presetsBuilt === count) return;
+  presetsBuilt = count;
+  presetButtons.replaceChildren();
+  for (let n = 1; n <= count; n++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = String(n);
+    btn.addEventListener('click', () => feature('preset', { n }));
+    presetButtons.appendChild(btn);
+  }
+}
+
+function renderGain(options, current) {
+  syncingSelects = true;
+  try {
+    if (!gainBuilt) {
+      gainBuilt = true;
+      gainSelect.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = '—';
+      placeholder.disabled = true;
+      gainSelect.appendChild(placeholder);
+      for (const opt of options) {
+        const el = document.createElement('option');
+        el.value = opt.value;
+        el.textContent = opt.label;
+        gainSelect.appendChild(el);
+      }
+      gainSelect.value = '';
+    }
+    if (current != null) {
+      const upper = String(current).toUpperCase();
+      const match = [...gainSelect.options].find(
+        (o) => o.value.toUpperCase() === upper,
+      );
+      if (match) gainSelect.value = match.value;
+      statusLoaded = true;
+    }
+  } finally {
+    syncingSelects = false;
+  }
+}
+
+function renderNd(options, current) {
+  syncingSelects = true;
+  try {
+    if (!ndBuilt) {
+      ndBuilt = true;
+      ndSelect.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = '—';
+      placeholder.disabled = true;
+      ndSelect.appendChild(placeholder);
+      for (const opt of options) {
+        const el = document.createElement('option');
+        el.value = String(opt.value);
+        el.textContent = opt.label;
+        ndSelect.appendChild(el);
+      }
+      ndSelect.value = '';
+    }
+    if (current != null) {
+      ndSelect.value = String(current);
+      statusLoaded = true;
+    }
+  } finally {
+    syncingSelects = false;
   }
 }
 
@@ -127,5 +259,62 @@ function pushSpeeds() {
 
 panTiltInput.addEventListener('input', pushSpeeds);
 zoomInput.addEventListener('input', pushSpeeds);
+
+document.getElementById('btn-af').addEventListener('click', () => {
+  feature('toggleAutoFocus');
+});
+document.getElementById('btn-auto-iris').addEventListener('click', () => {
+  feature('toggleAutoIris');
+});
+document.getElementById('btn-tally').addEventListener('click', () => {
+  feature('toggleTally');
+});
+document.getElementById('btn-home').addEventListener('click', () => {
+  feature('home');
+});
+document.getElementById('btn-awb').addEventListener('click', () => {
+  feature('awb');
+});
+document.getElementById('btn-abb').addEventListener('click', () => {
+  feature('abb');
+});
+document.getElementById('btn-bars').addEventListener('click', () => {
+  feature('toggleColorBars');
+});
+document.getElementById('btn-dzoom').addEventListener('click', () => {
+  feature('toggleDigitalZoom');
+});
+document.getElementById('btn-focus-ptz').addEventListener('click', () => {
+  feature('toggleFocusAdjPtz');
+});
+
+function bindIrisHold(btn, dir) {
+  const start = (e) => {
+    e.preventDefault();
+    feature('irisHold', { dir });
+  };
+  const stop = (e) => {
+    e.preventDefault();
+    feature('irisHold', { dir: null });
+  };
+  btn.addEventListener('mousedown', start);
+  btn.addEventListener('mouseup', stop);
+  btn.addEventListener('mouseleave', stop);
+  btn.addEventListener('touchstart', start, { passive: false });
+  btn.addEventListener('touchend', stop);
+  btn.addEventListener('touchcancel', stop);
+}
+
+bindIrisHold(document.getElementById('btn-iris-close'), 'close');
+bindIrisHold(document.getElementById('btn-iris-open'), 'open');
+
+gainSelect.addEventListener('change', () => {
+  if (syncingSelects || !statusLoaded || !gainSelect.value) return;
+  feature('gain', { value: gainSelect.value });
+});
+ndSelect.addEventListener('change', () => {
+  if (syncingSelects || !statusLoaded || ndSelect.value === '') return;
+  feature('nd', { value: Number(ndSelect.value) });
+});
 
 connect();

@@ -17,8 +17,8 @@
         <h2>Camera</h2>
         <div id="camera-buttons" class="button-row"></div>
         <p class="hint">
-          LB / RB switch cameras · LT / RT zoom · D-pad L/R pan-tilt speed ·
-          D-pad U/D zoom speed
+          LB/RB switch cams · X AF · A/Y focus near/far · B AWB · LT/RT zoom ·
+          D-pad speeds
         </p>
       </section>
 
@@ -35,8 +35,49 @@
           />
         </label>
         <label class="slider">
-          <span>Zoom <strong id="zoom-value">30</strong></span>
+          <span>Zoom / focus / iris <strong id="zoom-value">30</strong></span>
           <input id="zoom-speed" type="range" min="1" max="49" value="30" />
+        </label>
+      </section>
+
+      <section class="features" aria-label="Camera features">
+        <h2>High</h2>
+        <div class="button-row">
+          <button type="button" id="btn-af" data-toggle="af">Auto focus</button>
+          <button type="button" id="btn-auto-iris" data-toggle="autoIris">
+            Auto iris
+          </button>
+          <button type="button" id="btn-tally" data-toggle="tally">Tally</button>
+          <button type="button" id="btn-home">Home</button>
+        </div>
+        <div class="button-row iris-row">
+          <button type="button" id="btn-iris-close">Iris close</button>
+          <button type="button" id="btn-iris-open">Iris open</button>
+        </div>
+        <p class="sublabel">Presets</p>
+        <div id="preset-buttons" class="button-row"></div>
+
+        <h2 class="spaced">Medium</h2>
+        <div class="button-row">
+          <button type="button" id="btn-awb">AWB</button>
+          <button type="button" id="btn-abb">ABB</button>
+          <button type="button" id="btn-bars" data-toggle="colorBars">
+            Color bars
+          </button>
+          <button type="button" id="btn-dzoom" data-toggle="digitalZoom">
+            Digital zoom
+          </button>
+          <button type="button" id="btn-focus-ptz" data-toggle="focusAdjPtz">
+            Focus w/ PTZ
+          </button>
+        </div>
+        <label class="select-field">
+          <span>Gain</span>
+          <select id="gain-select"></select>
+        </label>
+        <label class="select-field">
+          <span>ND filter</span>
+          <select id="nd-select"></select>
         </label>
       </section>
 
@@ -76,12 +117,20 @@
             <dd id="active-camera">—</dd>
           </div>
           <div>
+            <dt>AF</dt>
+            <dd id="af-status">—</dd>
+          </div>
+          <div>
             <dt>Last PT</dt>
             <dd id="last-pts"><code>#PTS5050</code></dd>
           </div>
           <div>
             <dt>Last Z</dt>
             <dd id="last-zoom"><code>#Z50</code></dd>
+          </div>
+          <div>
+            <dt>Last F</dt>
+            <dd id="last-focus"><code>#F50</code></dd>
           </div>
           <div>
             <dt>Error</dt>

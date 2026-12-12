@@ -94,6 +94,48 @@ h2 {
   color: var(--muted);
 }
 
+.sublabel {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+h2.spaced {
+  margin-top: 1.75rem;
+}
+
+.iris-row {
+  margin-top: 0.6rem;
+}
+
+.select-field {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.select-field span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.select-field select {
+  appearance: none;
+  background: var(--track);
+  color: var(--fg);
+  border: 1px solid var(--accent-dim);
+  border-radius: 2px;
+  padding: 0.55rem 0.75rem;
+  font: inherit;
+}
+
+.select-field select:focus {
+  outline: 1px solid var(--accent);
+}
+
 .slider {
   display: grid;
   gap: 0.4rem;
@@ -192,7 +234,8 @@ dd.error.has-error {
     padding: 1.5rem 1rem 2rem;
   }
 
-  dl > div {
+  dl > div,
+  .select-field {
     grid-template-columns: 1fr;
     gap: 0.15rem;
   }

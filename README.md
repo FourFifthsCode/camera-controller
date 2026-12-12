@@ -2,13 +2,24 @@
 
 Control Panasonic **AW-HE130K** PTZ cameras with a Bluetooth Xbox controller.
 
+## Controller map
+
 - **Left stick** — zoom (up = tele, down = wide)
 - **LT / RT** — zoom out / zoom in (combined with left stick; stronger wins)
 - **Right stick** — pan (X) and tilt (Y)
 - **LB / RB** — previous / next camera
+- **X** — toggle auto focus
+- **A / Y** — hold to focus near / far (turns AF off if needed)
+- **B** — one-shot auto white balance (AWB)
 - **D-pad left / right** — decrease / increase pan–tilt speed
-- **D-pad up / down** — increase / decrease zoom speed
-- UI speed sliders (and D-pad) scale how far sticks/triggers push into the camera’s 01–99 speed range
+- **D-pad up / down** — increase / decrease zoom (also focus/iris) speed
+
+UI speed sliders and D-pad scale how far sticks/triggers push into the camera’s 01–99 speed range.
+
+## UI features (active camera)
+
+**High:** auto focus, auto iris, iris open/close (hold), presets 1–6, tally, home  
+**Medium:** AWB, ABB, gain, ND filter, color bars, digital zoom, focus adjust with PTZ
 
 No video preview — use your existing preview tool alongside this app.
 
@@ -43,8 +54,6 @@ Controller input is read **on the server** (SDL via `gamepad-node`), so sticks k
 
 ### Optional camera login
 
-If your HE130s require web login:
-
 ```bash
 CAMERA_USER=admin CAMERA_PASS=yourpassword npm start
 ```
@@ -70,23 +79,14 @@ trust <MAC>
 connect <MAC>
 ```
 
-3. Confirm the pad shows up:
-
-```bash
-npx gamepad-node
-```
-
-Then start this app. The first connected gamepad is used.
-
-If the controller connects then drops on older kernels, you may need `disable_ertm=1` for the Bluetooth module — search for Xbox Bluetooth Linux ERTM if that happens.
+3. Confirm the pad shows up with `npx gamepad-node`, then start this app.
 
 ## Protocol notes
 
-Commands go to `GET /cgi-bin/aw_ptz?cmd=…&res=0` (fire-and-forget) with at least **130 ms** between dispatches:
+Continuous motion uses `GET /cgi-bin/aw_ptz?cmd=…&res=0` with ≥130 ms between dispatches:
 
-- Pan/tilt: `#PTS{pp}{tt}` (`50` = stop)
-- Zoom: `#Z{zz}` (`50` = stop)
+- Pan/tilt `#PTS`, zoom `#Z`, focus `#F`, iris `#I` (`50` = stop)
 
-The gamepad is polled at ~60 Hz; only the latest stick values are sent (no backlog). Spacing is measured from when a command is dispatched, not when the HTTP response returns.
+One-shots also use `aw_cam` (`OWS` AWB, `OGU` gain, `OFT` ND, `DCB` bars, `OSE:70` digital zoom, `OAZ` focus-with-PTZ, etc.).
 
-On camera switch, controller disconnect, or process exit (`Ctrl+C`), the app sends stop commands to the active camera.
+The gamepad is polled at ~60 Hz; only the latest stick values are sent (no backlog). On camera switch, disconnect, or exit, the previous/active camera gets stop commands (including focus).
