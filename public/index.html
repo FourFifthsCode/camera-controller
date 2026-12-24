@@ -72,6 +72,32 @@
           </button>
         </div>
         <label class="select-field">
+          <span>WB mode</span>
+          <select id="wb-mode-select"></select>
+        </label>
+        <label class="slider paint-slider">
+          <span>R gain <strong id="r-gain-value">—</strong></span>
+          <input
+            id="r-gain"
+            type="range"
+            min="-150"
+            max="150"
+            value="0"
+            disabled
+          />
+        </label>
+        <label class="slider paint-slider">
+          <span>B gain <strong id="b-gain-value">—</strong></span>
+          <input
+            id="b-gain"
+            type="range"
+            min="-150"
+            max="150"
+            value="0"
+            disabled
+          />
+        </label>
+        <label class="select-field">
           <span>Gain</span>
           <select id="gain-select"></select>
         </label>

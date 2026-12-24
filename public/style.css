@@ -156,6 +156,15 @@ h2.spaced {
   accent-color: var(--accent);
 }
 
+.paint-slider {
+  margin-top: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.paint-slider input[type='range']:disabled {
+  opacity: 0.45;
+}
+
 .stick-grid {
   display: grid;
   gap: 0.85rem;

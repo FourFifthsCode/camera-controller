@@ -19,7 +19,7 @@ UI speed sliders and D-pad scale how far sticks/triggers push into the camera’
 ## UI features (active camera)
 
 **High:** auto focus, auto iris, iris open/close (hold), presets 1–6, tally, home  
-**Medium:** AWB, ABB, gain, ND filter, color bars, digital zoom, focus adjust with PTZ
+**Medium:** AWB, ABB, WB mode (ATW / AWB A/B / 3200K / 5600K / VAR), R/B gain paint (−150…+150), gain, ND filter, color bars, digital zoom, focus adjust with PTZ
 
 No video preview — use your existing preview tool alongside this app.
 
@@ -87,6 +87,6 @@ Continuous motion uses `GET /cgi-bin/aw_ptz?cmd=…&res=0` with ≥130 ms betwee
 
 - Pan/tilt `#PTS`, zoom `#Z`, focus `#F`, iris `#I` (`50` = stop)
 
-One-shots also use `aw_cam` (`OWS` AWB, `OGU` gain, `OFT` ND, `DCB` bars, `OSE:70` digital zoom, `OAZ` focus-with-PTZ, etc.).
+One-shots also use `aw_cam` (`OWS` AWB, `OAW` WB mode, `ORI`/`OBI` R/B gain, `OGU` gain, `OFT` ND, `DCB` bars, `OSE:70` digital zoom, `OAZ` focus-with-PTZ, etc.).
 
 The gamepad is polled at ~60 Hz; only the latest stick values are sent (no backlog). On camera switch, disconnect, or exit, the previous/active camera gets stop commands (including focus).

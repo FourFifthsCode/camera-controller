@@ -16,6 +16,11 @@ const rightXBar = document.getElementById('right-x-bar');
 const rightYBar = document.getElementById('right-y-bar');
 const gainSelect = document.getElementById('gain-select');
 const ndSelect = document.getElementById('nd-select');
+const wbModeSelect = document.getElementById('wb-mode-select');
+const rGainInput = document.getElementById('r-gain');
+const bGainInput = document.getElementById('b-gain');
+const rGainValue = document.getElementById('r-gain-value');
+const bGainValue = document.getElementById('b-gain-value');
 
 const toggleButtons = {
   af: document.getElementById('btn-af'),
@@ -32,10 +37,19 @@ let reconnectTimer = null;
 let presetsBuilt = 0;
 let gainBuilt = false;
 let ndBuilt = false;
-/** Ignore select change events while syncing values from the camera. */
+let wbBuilt = false;
+/** Ignore select/slider events while syncing values from the camera. */
 let syncingSelects = false;
-/** Only allow gain/ND writes after we've read camera status at least once. */
+/** Only allow writes after we've read camera status at least once. */
 let statusLoaded = false;
+/** While user is dragging paint sliders, don't overwrite from server. */
+let paintDragging = false;
+
+/** @type {ReturnType<typeof setTimeout>|null} */
+let rGainTimer = null;
+/** @type {ReturnType<typeof setTimeout>|null} */
+let bGainTimer = null;
+const PAINT_DEBOUNCE_MS = 180;
 
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -78,10 +92,16 @@ function applyState(state) {
   if (lastActiveId !== state.activeCameraId) {
     lastActiveId = state.activeCameraId;
     statusLoaded = false;
+    paintDragging = false;
     syncingSelects = true;
     try {
       if (gainBuilt) gainSelect.value = '';
       if (ndBuilt) ndSelect.value = '';
+      if (wbBuilt) wbModeSelect.value = '';
+      rGainInput.disabled = true;
+      bGainInput.disabled = true;
+      rGainValue.textContent = '—';
+      bGainValue.textContent = '—';
     } finally {
       syncingSelects = false;
     }
@@ -91,6 +111,8 @@ function applyState(state) {
   renderPresets(state.presets || 6);
   renderGain(state.gainOptions || [], state.status?.gain);
   renderNd(state.ndOptions || [], state.status?.nd);
+  renderWbMode(state.wbModeOptions || [], state.status?.wbMode);
+  renderRbGain(state);
 
   panTiltInput.value = String(state.panTiltSpeed);
   zoomInput.value = String(state.zoomSpeed);
@@ -227,6 +249,70 @@ function renderNd(options, current) {
   }
 }
 
+function renderWbMode(options, current) {
+  syncingSelects = true;
+  try {
+    if (!wbBuilt) {
+      wbBuilt = true;
+      wbModeSelect.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = '—';
+      placeholder.disabled = true;
+      wbModeSelect.appendChild(placeholder);
+      for (const opt of options) {
+        const el = document.createElement('option');
+        el.value = String(opt.value);
+        el.textContent = opt.label;
+        wbModeSelect.appendChild(el);
+      }
+      wbModeSelect.value = '';
+    }
+    if (current != null) {
+      wbModeSelect.value = String(current);
+      statusLoaded = true;
+    }
+  } finally {
+    syncingSelects = false;
+  }
+}
+
+function renderRbGain(state) {
+  const min = state.rbGainMin ?? -150;
+  const max = state.rbGainMax ?? 150;
+  rGainInput.min = String(min);
+  rGainInput.max = String(max);
+  bGainInput.min = String(min);
+  bGainInput.max = String(max);
+
+  const st = state.status || {};
+  if (paintDragging) return;
+
+  syncingSelects = true;
+  try {
+    if (st.rGain != null) {
+      rGainInput.disabled = false;
+      rGainInput.value = String(st.rGain);
+      rGainValue.textContent = formatPaint(st.rGain);
+      statusLoaded = true;
+    }
+    if (st.bGain != null) {
+      bGainInput.disabled = false;
+      bGainInput.value = String(st.bGain);
+      bGainValue.textContent = formatPaint(st.bGain);
+      statusLoaded = true;
+    }
+  } finally {
+    syncingSelects = false;
+  }
+}
+
+function formatPaint(n) {
+  const v = Number(n);
+  if (v > 0) return `+${v}`;
+  return String(v);
+}
+
 function setBar(el, value) {
   const v = Math.max(-1, Math.min(1, value));
   const pct = Math.abs(v) * 50;
@@ -254,6 +340,45 @@ function pushSpeeds() {
     type: 'setSpeeds',
     panTiltSpeed: Number(panTiltInput.value),
     zoomSpeed: Number(zoomInput.value),
+  });
+}
+
+/**
+ * @param {HTMLInputElement} input
+ * @param {HTMLElement} labelEl
+ * @param {'rGain'|'bGain'} action
+ * @param {'r'|'b'} which
+ */
+function bindPaintSlider(input, labelEl, action, which) {
+  const onInput = () => {
+    if (syncingSelects) return;
+    paintDragging = true;
+    labelEl.textContent = formatPaint(input.value);
+    const prev = which === 'r' ? rGainTimer : bGainTimer;
+    clearTimeout(prev);
+    const t = setTimeout(() => {
+      if (!statusLoaded || input.disabled) return;
+      feature(action, { value: Number(input.value) });
+    }, PAINT_DEBOUNCE_MS);
+    if (which === 'r') rGainTimer = t;
+    else bGainTimer = t;
+  };
+  const onEnd = () => {
+    paintDragging = false;
+    const prev = which === 'r' ? rGainTimer : bGainTimer;
+    clearTimeout(prev);
+    if (which === 'r') rGainTimer = null;
+    else bGainTimer = null;
+    if (!statusLoaded || input.disabled || syncingSelects) return;
+    feature(action, { value: Number(input.value) });
+  };
+  input.addEventListener('input', onInput);
+  input.addEventListener('change', onEnd);
+  input.addEventListener('pointerup', () => {
+    paintDragging = false;
+  });
+  input.addEventListener('touchend', () => {
+    paintDragging = false;
   });
 }
 
@@ -316,5 +441,12 @@ ndSelect.addEventListener('change', () => {
   if (syncingSelects || !statusLoaded || ndSelect.value === '') return;
   feature('nd', { value: Number(ndSelect.value) });
 });
+wbModeSelect.addEventListener('change', () => {
+  if (syncingSelects || !statusLoaded || wbModeSelect.value === '') return;
+  feature('wbMode', { value: Number(wbModeSelect.value) });
+});
+
+bindPaintSlider(rGainInput, rGainValue, 'rGain', 'r');
+bindPaintSlider(bGainInput, bGainValue, 'bGain', 'b');
 
 connect();

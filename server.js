@@ -14,8 +14,11 @@ import {
   PRESET_COUNT,
   GAIN_OPTIONS,
   ND_OPTIONS,
+  WB_MODE_OPTIONS,
+  RB_GAIN_MIN,
+  RB_GAIN_MAX,
 } from './lib/config.js';
-import { CameraClient, axisToSpeed, padSpeed } from './lib/camera.js';
+import { CameraClient } from './lib/camera.js';
 import { GamepadController } from './lib/gamepad.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -124,10 +127,36 @@ async function handleFeature(msg) {
       break;
     case 'awb':
       await camera.runAwb(url);
+      state.uiDirty = true;
+      // R/B gain clears after AWB OK — refresh UI once paint queries finish.
+      setTimeout(() => {
+        state.uiDirty = true;
+      }, 1200);
       break;
     case 'abb':
       await camera.runAbb(url);
       break;
+    case 'wbMode': {
+      if (msg.value === '' || msg.value == null || Number.isNaN(Number(msg.value))) {
+        return;
+      }
+      await camera.setWbMode(url, Number(msg.value));
+      break;
+    }
+    case 'rGain': {
+      if (msg.value === '' || msg.value == null || Number.isNaN(Number(msg.value))) {
+        return;
+      }
+      await camera.setRGain(url, Number(msg.value));
+      break;
+    }
+    case 'bGain': {
+      if (msg.value === '' || msg.value == null || Number.isNaN(Number(msg.value))) {
+        return;
+      }
+      await camera.setBGain(url, Number(msg.value));
+      break;
+    }
     case 'gain': {
       const v = String(msg.value || '').trim();
       if (!v) return;
@@ -174,6 +203,7 @@ function switchCamera(nextId) {
   state.irisHold = null;
   wasMoving = false;
   wasFocusing = false;
+  wasIrising = false;
   state.uiDirty = true;
   refreshActiveStatus();
 }
@@ -206,6 +236,9 @@ function publicState() {
     presets: PRESET_COUNT,
     gainOptions: GAIN_OPTIONS,
     ndOptions: ND_OPTIONS,
+    wbModeOptions: WB_MODE_OPTIONS,
+    rbGainMin: RB_GAIN_MIN,
+    rbGainMax: RB_GAIN_MAX,
   };
 }
 
@@ -223,7 +256,10 @@ function clamp(n, min, max) {
 
 let wasMoving = false;
 let wasFocusing = false;
+let wasIrising = false;
 let wasConnected = false;
+let lastIrisNudgeAt = 0;
+let irisQueryInFlight = false;
 
 function pollTick() {
   const stick = gamepad.poll({
@@ -294,20 +330,48 @@ function pollTick() {
     });
   }
 
-  // Iris hold from UI
-  let irisCmd;
-  if (state.irisHold === 'open') {
-    irisCmd = `#I${padSpeed(axisToSpeed(1, state.zoomSpeed, 0))}`;
-  } else if (state.irisHold === 'close') {
-    irisCmd = `#I${padSpeed(axisToSpeed(-1, state.zoomSpeed, 0))}`;
-  } else {
-    irisCmd = '#I50';
-  }
-
   const moving =
     stick.pan !== 50 || stick.tilt !== 50 || stick.zoom !== 50;
   const focusing = stick.focus !== 50;
   const irising = state.irisHold != null;
+
+  // #I is iris position. Only send while the UI hold is active — never #I50
+  // as a "stop", which would jump iris to mid-range on pan/tilt.
+  let irisCmd;
+  if (irising) {
+    const st = camera.getStatus(cam.baseUrl);
+    if (st.autoIris) {
+      camera.setAutoIris(cam.baseUrl, false);
+      state.uiDirty = true;
+    }
+    if (st.irisPos == null && !irisQueryInFlight) {
+      irisQueryInFlight = true;
+      camera
+        .queryPtz(cam.baseUrl, '#GI')
+        .then((b) => {
+          const m = b.match(/gi\s*([0-9A-Fa-f]{3})/i);
+          if (m) {
+            const v = parseInt(m[1], 16);
+            const t = (v - 0x555) / (0xfff - 0x555);
+            st.irisPos = Math.max(1, Math.min(99, Math.round(1 + t * 98)));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          irisQueryInFlight = false;
+        });
+    } else if (st.irisPos != null) {
+      const now = Date.now();
+      if (now - lastIrisNudgeAt >= COMMAND_INTERVAL_MS) {
+        irisCmd = camera.nudgeIris(
+          cam.baseUrl,
+          state.irisHold,
+          state.zoomSpeed,
+        );
+        lastIrisNudgeAt = now;
+      }
+    }
+  }
 
   if (!stick.connected) {
     if (wasConnected || wasMoving || wasFocusing) {
@@ -319,6 +383,7 @@ function pollTick() {
     }
     wasMoving = false;
     wasFocusing = false;
+    wasIrising = false;
     wasConnected = false;
     return;
   }
@@ -339,14 +404,19 @@ function pollTick() {
       ptsCmd: stick.ptsCmd,
       zoomCmd: stick.zoomCmd,
       focusCmd: stick.focusCmd,
-      irisCmd,
+      ...(irisCmd ? { irisCmd } : {}),
     });
     wasMoving = moving;
-    wasFocusing = focusing || irising;
+    wasFocusing = focusing;
+    wasIrising = irising;
   } else if (wasMoving || wasFocusing) {
     camera.requestStop(cam.baseUrl);
     wasMoving = false;
     wasFocusing = false;
+    wasIrising = false;
+  } else if (wasIrising) {
+    // Iris hold released — leave the last #I position; do not send #I50.
+    wasIrising = false;
   }
 }
 
